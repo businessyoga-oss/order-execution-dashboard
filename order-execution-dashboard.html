@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Execution Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#1B2A4A;
+  --navy-light:#2C4270;
+  --navy-pale:#EAEDF4;
+  --paper:#F6F5F1;
+  --card:#FFFFFF;
+  --ink:#1B2038;
+  --ink-soft:#5B6072;
+  --ink-faint:#9296A3;
+  --line:#E1DED2;
+  --gold:#C9922B;
+  --gold-pale:#FBF1DD;
+  --teal:#2F7A6F;
+  --teal-pale:#E4F1EE;
+  --success:#2F8F5B;
+  --success-pale:#E5F4EB;
+  --warning:#D68A1D;
+  --warning-pale:#FCF0DC;
+  --danger:#C0392B;
+  --danger-pale:#FBEAE7;
+  --radius:10px;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',sans-serif;}
+h1,h2,h3,h4{font-family:'Space Grotesk',sans-serif;margin:0;font-weight:600;}
+.mono{font-family:'IBM Plex Mono',monospace;}
+button{font-family:inherit;cursor:pointer;}
+input,select,textarea{font-family:inherit;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:#D4D0C2;border-radius:4px;}
+
+#app{display:flex;min-height:100vh;}
+
+/* SIDEBAR */
+#sidebar{width:300px;flex-shrink:0;background:var(--navy);color:#fff;display:flex;flex-direction:column;}
+#sidebar-head{padding:20px 18px 14px;border-bottom:1px solid rgba(255,255,255,0.12);}
+#sidebar-head .eyebrow{font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#9FB0D0;margin-bottom:4px;}
+#sidebar-head h1{font-size:19px;color:#fff;line-height:1.25;}
+#stat-strip{display:flex;gap:8px;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,0.12);}
+.stat-chip{flex:1;background:rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;}
+.stat-chip .n{font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:600;color:#fff;line-height:1;}
+.stat-chip .l{font-size:10.5px;color:#9FB0D0;margin-top:3px;}
+#new-order-btn{margin:14px 18px 8px;background:var(--gold);color:#3A2A05;border:none;border-radius:8px;padding:10px 12px;font-weight:600;font-size:13.5px;display:flex;align-items:center;justify-content:center;gap:6px;}
+#new-order-btn:hover{background:#DAA23A;}
+#order-list{flex:1;overflow-y:auto;padding:6px 10px 16px;}
+.order-item{padding:10px 10px;border-radius:8px;margin-bottom:4px;cursor:pointer;border:1px solid transparent;}
+.order-item:hover{background:rgba(255,255,255,0.06);}
+.order-item.active{background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.18);}
+.order-item .top{display:flex;justify-content:space-between;align-items:center;}
+.order-item .style{font-weight:600;font-size:13.5px;color:#fff;}
+.order-item .buyer{font-size:11.5px;color:#B7C1D6;margin-top:2px;}
+.pill{font-size:10px;font-weight:600;padding:2px 7px;border-radius:20px;text-transform:uppercase;letter-spacing:0.02em;}
+.pill.ok{background:#1E4A38;color:#8FDCB2;}
+.pill.warn{background:#4A3A14;color:#F0C374;}
+.pill.late{background:#4A1F1B;color:#F0968A;}
+.pill.pending{background:rgba(255,255,255,0.1);color:#B7C1D6;}
+#empty-list{color:#8592AC;font-size:12.5px;padding:16px 10px;line-height:1.6;}
+
+/* MAIN */
+#main{flex:1;min-width:0;overflow-y:auto;}
+#main-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;color:var(--ink-faint);text-align:center;gap:10px;}
+#main-empty i{font-size:34px;}
+#order-detail{padding:28px 36px 60px;max-width:1080px;}
+
+/* header card */
+.order-head{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:22px;}
+.order-head-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;}
+.order-head-top .style-no{font-size:24px;}
+.order-head-top .buyer{color:var(--ink-soft);font-size:14px;margin-top:2px;}
+.delete-btn{background:none;border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:12.5px;color:var(--danger);display:flex;align-items:center;gap:5px;}
+.delete-btn:hover{background:var(--danger-pale);border-color:#E8C6C0;}
+.meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin-top:16px;}
+.meta-field label{font-size:10.5px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-faint);display:block;margin-bottom:4px;}
+.meta-field input,.meta-field select{width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 8px;font-size:13px;background:var(--paper);color:var(--ink);}
+
+/* stage rail - signature element */
+#rail-wrap{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 24px 18px;margin-bottom:22px;overflow-x:auto;}
+#rail{display:flex;align-items:flex-start;min-width:760px;position:relative;}
+.rail-station{flex:1;display:flex;flex-direction:column;align-items:center;position:relative;cursor:pointer;}
+.rail-line{position:absolute;top:15px;left:50%;width:100%;height:2px;background:var(--line);z-index:0;}
+.rail-line.filled{background:var(--gold);}
+.rail-station:first-child .rail-line{display:none;}
+.rail-dot{width:30px;height:30px;border-radius:50%;background:var(--card);border:2px solid var(--line);display:flex;align-items:center;justify-content:center;z-index:1;font-size:13px;font-weight:600;color:var(--ink-faint);}
+.rail-dot.done{background:var(--gold);border-color:var(--gold);color:#3A2A05;}
+.rail-dot.active{border-color:var(--navy);color:var(--navy);}
+.rail-dot.delayed{border-color:var(--danger);color:var(--danger);background:var(--danger-pale);}
+.rail-label{font-size:11px;text-align:center;margin-top:8px;color:var(--ink-soft);max-width:92px;line-height:1.3;}
+.rail-station.selected .rail-label{color:var(--navy);font-weight:600;}
+
+/* stage panel */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:16px;overflow:hidden;}
+.panel-head{padding:15px 20px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;}
+.panel-head h3{font-size:15px;display:flex;align-items:center;gap:9px;}
+.panel-head .status-pill{font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:20px;text-transform:uppercase;}
+.status-pill.done{background:var(--success-pale);color:var(--success);}
+.status-pill.progress{background:var(--warning-pale);color:var(--warning);}
+.status-pill.pending{background:var(--navy-pale);color:var(--navy-light);}
+.status-pill.delayed{background:var(--danger-pale);color:var(--danger);}
+.panel-body{padding:0 20px 20px;border-top:1px solid var(--line);padding-top:16px;}
+.check-row{display:flex;align-items:flex-start;gap:10px;padding:7px 0;}
+.check-row input[type=checkbox]{width:17px;height:17px;margin-top:1px;accent-color:var(--teal);flex-shrink:0;}
+.check-row label{font-size:13.5px;line-height:1.4;}
+.check-row .sub{font-size:12px;color:var(--ink-faint);margin-top:2px;}
+.field-row{margin:10px 0;}
+.field-row label{font-size:11.5px;color:var(--ink-soft);display:block;margin-bottom:4px;font-weight:500;}
+.field-row textarea,.field-row input,.field-row select{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:13px;background:var(--paper);color:var(--ink);}
+.field-row textarea{min-height:56px;resize:vertical;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.radio-toggle{display:flex;gap:6px;margin-bottom:10px;}
+.radio-toggle button{flex:1;border:1px solid var(--line);background:var(--paper);border-radius:7px;padding:7px;font-size:12.5px;color:var(--ink-soft);}
+.radio-toggle button.active{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600;}
+table.mini{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px;}
+table.mini th{text-align:left;font-size:10.5px;text-transform:uppercase;color:var(--ink-faint);padding:6px 8px;border-bottom:1px solid var(--line);}
+table.mini td{padding:6px 8px;border-bottom:1px solid #EFEDE4;}
+table.mini input{border:1px solid var(--line);border-radius:5px;padding:5px 6px;font-size:12.5px;width:100%;background:var(--paper);}
+.small-btn{border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:5px 10px;font-size:12px;color:var(--ink-soft);display:inline-flex;align-items:center;gap:5px;}
+.small-btn:hover{background:var(--navy-pale);}
+.small-btn.danger{color:var(--danger);}
+.exception-item{background:var(--danger-pale);border-radius:8px;padding:9px 12px;margin-bottom:8px;font-size:12.5px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}
+.exception-item .txt{color:#6E241A;}
+.exception-item .date{color:var(--ink-faint);font-size:11px;margin-top:2px;}
+.ship-summary{display:flex;gap:16px;align-items:center;background:var(--navy-pale);border-radius:8px;padding:12px 16px;margin-top:8px;flex-wrap:wrap;}
+.ship-summary .item{font-size:12.5px;}
+.ship-summary .item b{display:block;font-family:'Space Grotesk',sans-serif;font-size:16px;color:var(--navy);}
+
+.modal-bg{position:fixed;inset:0;background:rgba(20,25,40,0.45);display:flex;align-items:center;justify-content:center;z-index:50;}
+.modal{background:var(--card);border-radius:12px;padding:24px;width:420px;max-width:92vw;}
+.modal h3{margin-bottom:14px;}
+.modal .field-row{margin:10px 0;}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+.btn-primary{background:var(--navy);color:#fff;border:none;border-radius:7px;padding:9px 16px;font-size:13px;font-weight:600;}
+.btn-ghost{background:none;border:1px solid var(--line);border-radius:7px;padding:9px 16px;font-size:13px;color:var(--ink-soft);}
+.loading-note{color:var(--ink-faint);font-size:12.5px;padding:20px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <div id="sidebar-head">
+      <div class="eyebrow">Kariwala merchandising</div>
+      <h1>Order execution tracker</h1>
+    </div>
+    <div id="stat-strip"></div>
+    <button id="new-order-btn"><i class="ti ti-plus"></i>New order</button>
+    <div id="order-list"></div>
+  </div>
+  <div id="main"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/2.44.0/iconfont/tabler-icons.min.css" rel="stylesheet"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/2.44.0/iconfont/tabler-icons.min.css">
+<script>
+const STAGES = [
+  {key:'salesConfirmation', label:'Sales confirmation'},
+  {key:'bom', label:'BOM'},
+  {key:'development', label:'Development & green seal'},
+  {key:'productionOrderReport', label:'Production order report'},
+  {key:'timeAction', label:'Time & action'},
+  {key:'production', label:'Production'},
+  {key:'packing', label:'Packing module'},
+  {key:'shipment', label:'Shipment'}
+];
+
+let orders = [];
+let selectedId = null;
+let expandedStage = 'salesConfirmation';
+
+function uid(prefix){return prefix+'_'+Math.random().toString(36).slice(2,9);}
+function todayStr(){return new Date().toISOString().slice(0,10);}
+function fmtDate(d){ if(!d) return '—'; const dt=new Date(d+'T00:00:00'); if(isNaN(dt)) return d; return dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});}
+
+function blankOrder(styleNo, buyer, category){
+  return {
+    id: uid('ord'),
+    styleNo: styleNo || 'STY-NEW',
+    buyer: buyer || '',
+    category: category || 'garment',
+    poDate: todayStr(),
+    orderQty: '',
+    targetShipDate: '',
+    merchandiser: '',
+    createdAt: Date.now(),
+    stages: {
+      salesConfirmation: {done:false, date:'', note:''},
+      bom: {repeat:false, refOrderNo:'', bomChecked:false, trimCardReceived:false, billOfEntryDone:false, note:''},
+      development: {fabricReady:false, greenSealSent:false, specSheetSource:'customer', specSheetReceived:false, buyerComments:'', sizeBreakdownReceived:false, sizeDashboardLink:''},
+      productionOrderReport: {poScreenshotAttached:false, greenSealCompiled:false, threadInfo:false, hasEmbroidery:false, embroideryArtworkProof:false, reportSent:false},
+      timeAction: {rawMaterials:[], xFactoryDate:'', smdMinutes:'', tentativeShipDate:''},
+      production: {exceptions:[]},
+      packing: {polyBag:false, masterPolyBag:false, carton:false, masterCarton:false, cartonOuterMarks:false, jotformLink:'', sentToFactory:false},
+      shipment: {actualShipDate:'', notes:''}
+    }
+  };
+}
+
+async function loadOrders(){
+  const idxRes = await safeGet('orders-index');
+  const ids = idxRes ? JSON.parse(idxRes.value) : [];
+  const loaded = [];
+  for(const id of ids){
+    const r = await safeGet('order:'+id);
+    if(r){ try{ loaded.push(JSON.parse(r.value)); }catch(e){} }
+  }
+  loaded.sort((a,b)=> b.createdAt - a.createdAt);
+  orders = loaded;
+  if(orders.length && !selectedId) selectedId = orders[0].id;
+}
+async function safeGet(key){
+  try{ return await window.storage.get(key, true); }catch(e){ return null; }
+}
+async function saveIndex(){
+  await window.storage.set('orders-index', JSON.stringify(orders.map(o=>o.id)), true);
+}
+async function saveOrder(o){
+  await window.storage.set('order:'+o.id, JSON.stringify(o), true);
+}
+async function deleteOrderStorage(id){
+  try{ await window.storage.delete('order:'+id, true); }catch(e){}
+}
+
+function stageStatus(order, key){
+  const s = order.stages[key];
+  switch(key){
+    case 'salesConfirmation': return s.done ? 'done' : 'pending';
+    case 'bom': {
+      const complete = s.repeat ? s.bomChecked : (s.trimCardReceived && s.billOfEntryDone);
+      if(complete) return 'done';
+      if(s.trimCardReceived || s.bomChecked) return 'progress';
+      return 'pending';
+    }
+    case 'development': {
+      const vals=[s.fabricReady,s.greenSealSent,s.specSheetReceived,s.sizeBreakdownReceived];
+      const n=vals.filter(Boolean).length;
+      if(n===vals.length) return 'done';
+      if(n>0) return 'progress';
+      return 'pending';
+    }
+    case 'productionOrderReport': {
+      const vals=[s.poScreenshotAttached,s.greenSealCompiled,s.threadInfo,s.reportSent];
+      if(s.hasEmbroidery) vals.push(s.embroideryArtworkProof);
+      const n=vals.filter(Boolean).length;
+      if(n===vals.length) return 'done';
+      if(n>0) return 'progress';
+      return 'pending';
+    }
+    case 'timeAction': {
+      const mats=s.rawMaterials||[];
+      if(mats.length===0) return 'pending';
+      const allIn = mats.every(m=>m.receivedInHouse);
+      const someIn = mats.some(m=>m.receivedInHouse);
+      const overdue = mats.some(m=> !m.receivedInHouse && m.sourceETA && m.sourceETA < todayStr());
+      if(overdue) return 'delayed';
+      if(allIn) return 'done';
+      if(someIn) return 'progress';
+      return 'pending';
+    }
+    case 'production': return 'progress';
+    case 'packing': {
+      const vals=[s.polyBag,s.masterPolyBag,s.carton,s.masterCarton,s.cartonOuterMarks,s.sentToFactory];
+      const n=vals.filter(Boolean).length;
+      if(n===vals.length) return 'done';
+      if(n>0) return 'progress';
+      return 'pending';
+    }
+    case 'shipment': {
+      if(s.actualShipDate){
+        if(order.targetShipDate && s.actualShipDate > order.targetShipDate) return 'delayed';
+        return 'done';
+      }
+      if(order.targetShipDate && order.targetShipDate < todayStr()) return 'delayed';
+      return 'pending';
+    }
+  }
+  return 'pending';
+}
+
+function overallStatus(order){
+  const statuses = STAGES.map(s=>stageStatus(order,s.key));
+  if(statuses.includes('delayed')) return 'late';
+  if(statuses[statuses.length-1]==='done') return 'ok';
+  if(statuses.some(s=>s==='progress'||s==='done')) return 'warn';
+  return 'pending';
+}
+
+function render(){
+  renderStats();
+  renderList();
+  renderMain();
+}
+
+function renderStats(){
+  const total = orders.length;
+  const late = orders.filter(o=>overallStatus(o)==='late').length;
+  const done = orders.filter(o=>overallStatus(o)==='ok' && stageStatus(o,'shipment')==='done').length;
+  document.getElementById('stat-strip').innerHTML = `
+    <div class="stat-chip"><div class="n">${total}</div><div class="l">Active orders</div></div>
+    <div class="stat-chip"><div class="n">${late}</div><div class="l">Delayed</div></div>
+    <div class="stat-chip"><div class="n">${done}</div><div class="l">Shipped</div></div>
+  `;
+}
+
+function renderList(){
+  const el = document.getElementById('order-list');
+  if(orders.length===0){
+    el.innerHTML = `<div id="empty-list">No orders yet. Click "New order" to start tracking a style from sales confirmation through shipment.</div>`;
+    return;
+  }
+  el.innerHTML = orders.map(o=>{
+    const st = overallStatus(o);
+    const pillClass = st==='late'?'late':st==='ok'?'ok':st==='warn'?'warn':'pending';
+    const pillText = st==='late'?'Delayed':st==='ok'?'On track':st==='warn'?'In progress':'Not started';
+    return `<div class="order-item ${o.id===selectedId?'active':''}" data-id="${o.id}">
+      <div class="top">
+        <div class="style mono">${escapeHtml(o.styleNo)}</div>
+        <span class="pill ${pillClass}">${pillText}</span>
+      </div>
+      <div class="buyer">${escapeHtml(o.buyer||'No buyer set')} · Ship ${o.targetShipDate?fmtDate(o.targetShipDate):'TBD'}</div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.order-item').forEach(node=>{
+    node.addEventListener('click', ()=>{ selectedId = node.dataset.id; expandedStage='salesConfirmation'; render(); });
+  });
+}
+
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function renderMain(){
+  const main = document.getElementById('main');
+  const order = orders.find(o=>o.id===selectedId);
+  if(!order){
+    main.innerHTML = `<div id="main-empty"><i class="ti ti-clipboard-list"></i><div>Select an order on the left, or create a new one to start the checklist.</div></div>`;
+    return;
+  }
+  main.innerHTML = `<div id="order-detail">
+    ${renderHead(order)}
+    ${renderRail(order)}
+    ${renderStagePanel(order)}
+  </div>`;
+  bindHeadEvents(order);
+  bindRailEvents(order);
+  bindStageEvents(order);
+}
+
+function renderHead(order){
+  return `<div class="order-head">
+    <div class="order-head-top">
+      <div>
+        <div class="style-no mono">${escapeHtml(order.styleNo)}</div>
+        <div class="buyer">${escapeHtml(order.buyer||'Buyer not set')} · ${order.category==='garment'?'Garment':'Bags'}</div>
+      </div>
+      <button class="delete-btn" id="del-order"><i class="ti ti-trash"></i>Remove order</button>
+    </div>
+    <div class="meta-grid">
+      <div class="meta-field"><label>Style / PO no.</label><input id="f-styleNo" value="${escapeHtml(order.styleNo)}"></div>
+      <div class="meta-field"><label>Buyer</label><input id="f-buyer" value="${escapeHtml(order.buyer)}"></div>
+      <div class="meta-field"><label>Category</label><select id="f-category">
+        <option value="garment" ${order.category==='garment'?'selected':''}>Garment</option>
+        <option value="bags" ${order.category==='bags'?'selected':''}>Bags</option>
+      </select></div>
+      <div class="meta-field"><label>Merchandiser</label><input id="f-merch" value="${escapeHtml(order.merchandiser)}"></div>
+      <div class="meta-field"><label>PO date</label><input type="date" id="f-poDate" value="${order.poDate||''}"></div>
+      <div class="meta-field"><label>Order qty</label><input id="f-qty" value="${escapeHtml(order.orderQty)}"></div>
+      <div class="meta-field"><label>Target ship date</label><input type="date" id="f-targetShip" value="${order.targetShipDate||''}"></div>
+    </div>
+  </div>`;
+}
+
+function bindHeadEvents(order){
+  document.getElementById('del-order').addEventListener('click', async ()=>{
+    if(!confirm('Remove '+order.styleNo+' from the tracker? This cannot be undone.')) return;
+    orders = orders.filter(o=>o.id!==order.id);
+    await saveIndex();
+    await deleteOrderStorage(order.id);
+    selectedId = orders.length ? orders[0].id : null;
+    render();
+  });
+  const bind = (id, field, transform)=>{
+    document.getElementById(id).addEventListener('change', async (e)=>{
+      order[field] = transform ? transform(e.target.value) : e.target.value;
+      await saveOrder(order);
+      render();
+    });
+  };
+  bind('f-styleNo','styleNo');
+  bind('f-buyer','buyer');
+  bind('f-category','category');
+  bind('f-merch','merchandiser');
+  bind('f-poDate','poDate');
+  bind('f-qty','orderQty');
+  bind('f-targetShip','targetShipDate');
+}
+
+function renderRail(order){
+  const dots = STAGES.map((s,i)=>{
+    const status = stageStatus(order, s.key);
+    let dotClass = 'rail-dot';
+    let icon = i+1;
+    if(status==='done'){dotClass+=' done'; icon='<i class="ti ti-check"></i>';}
+    else if(status==='delayed'){dotClass+=' delayed'; icon='<i class="ti ti-alert-triangle"></i>';}
+    else if(status==='progress'){dotClass+=' active';}
+    const lineClass = (status==='done'||status==='progress'||status==='delayed') ? 'rail-line filled' : 'rail-line';
+    return `<div class="rail-station ${expandedStage===s.key?'selected':''}" data-key="${s.key}">
+      <div class="${lineClass}"></div>
+      <div class="${dotClass}">${icon}</div>
+      <div class="rail-label">${s.label}</div>
+    </div>`;
+  }).join('');
+  return `<div id="rail-wrap"><div id="rail">${dots}</div></div>`;
+}
+
+function bindRailEvents(order){
+  document.querySelectorAll('.rail-station').forEach(node=>{
+    node.addEventListener('click', ()=>{ expandedStage = node.dataset.key; renderMain(); });
+  });
+}
+
+function statusPillHtml(status){
+  const map = {done:['done','Complete'], progress:['progress','In progress'], pending:['pending','Not started'], delayed:['delayed','Delayed']};
+  const [cls,text] = map[status] || map.pending;
+  return `<span class="status-pill ${cls}">${text}</span>`;
+}
+
+function renderStagePanel(order){
+  const key = expandedStage;
+  const status = stageStatus(order, key);
+  const label = STAGES.find(s=>s.key===key).label;
+  let body = '';
+  if(key==='salesConfirmation') body = renderSalesConfirmation(order);
+  if(key==='bom') body = renderBom(order);
+  if(key==='development') body = renderDevelopment(order);
+  if(key==='productionOrderReport') body = renderPOR(order);
+  if(key==='timeAction') body = renderTimeAction(order);
+  if(key==='production') body = renderProduction(order);
+  if(key==='packing') body = renderPacking(order);
+  if(key==='shipment') body = renderShipment(order);
+  return `<div class="panel">
+    <div class="panel-head"><h3><i class="ti ti-list-check"></i>${label}</h3>${statusPillHtml(status)}</div>
+    <div class="panel-body">${body}</div>
+  </div>`;
+}
+
+function renderSalesConfirmation(o){
+  const s = o.stages.salesConfirmation;
+  return `
+  <div class="check-row">
+    <input type="checkbox" id="sc-done" ${s.done?'checked':''}>
+    <div><label for="sc-done">Sales confirmation made</label><div class="sub">Order terms agreed and confirmed with buyer.</div></div>
+  </div>
+  <div class="field-row"><label>Confirmation date</label><input type="date" id="sc-date" value="${s.date||''}"></div>
+  <div class="field-row"><label>Notes</label><textarea id="sc-note" placeholder="Any terms worth flagging">${escapeHtml(s.note)}</textarea></div>
+  `;
+}
+
+function renderBom(o){
+  const s = o.stages.bom;
+  return `
+  <div class="radio-toggle">
+    <button data-val="false" class="${!s.repeat?'active':''}" id="bom-new">New order</button>
+    <button data-val="true" class="${s.repeat?'active':''}" id="bom-repeat">Repeat order</button>
+  </div>
+  ${s.repeat ? `
+  <div class="field-row"><label>Reference order / style no.</label><input id="bom-ref" value="${escapeHtml(s.refOrderNo)}" placeholder="Previous style no. to check against"></div>
+  <div class="check-row"><input type="checkbox" id="bom-checked" ${s.bomChecked?'checked':''}><label for="bom-checked">BOM checked against previous order</label></div>
+  ` : `
+  <div class="check-row"><input type="checkbox" id="bom-trim" ${s.trimCardReceived?'checked':''}><label for="bom-trim">Trim card received from factory</label></div>
+  <div class="check-row"><input type="checkbox" id="bom-boe" ${s.billOfEntryDone?'checked':''}><label for="bom-boe">Bill of entry (material list) prepared from trim card</label></div>
+  `}
+  <div class="field-row"><label>Notes</label><textarea id="bom-note" placeholder="BOM discrepancies, substitutions etc.">${escapeHtml(s.note)}</textarea></div>
+  `;
+}
+
+function renderDevelopment(o){
+  const s = o.stages.development;
+  const isGarment = o.category==='garment';
+  return `
+  <div class="check-row"><input type="checkbox" id="dev-fabric" ${s.fabricReady?'checked':''}><label for="dev-fabric">Fabric ready</label></div>
+  <div class="check-row"><input type="checkbox" id="dev-greenseal" ${s.greenSealSent?'checked':''}><label for="dev-greenseal">Green seal sample sent</label></div>
+  <div class="field-row"><label>Spec sheet source</label>
+    <div class="radio-toggle">
+      <button data-val="design" class="${s.specSheetSource==='design'?'active':''}" id="dev-spec-design">Made by design team</button>
+      <button data-val="customer" class="${s.specSheetSource==='customer'?'active':''}" id="dev-spec-customer">Received from customer</button>
+    </div>
+  </div>
+  <div class="check-row"><input type="checkbox" id="dev-specrecv" ${s.specSheetReceived?'checked':''}><label for="dev-specrecv">Spec sheet finalized and gone with green seal</label></div>
+  <div class="field-row"><label>Buyer comments (detail for factory)</label><textarea id="dev-comments" placeholder="Any comment on the green seal, gone to factory in detail">${escapeHtml(s.buyerComments)}</textarea></div>
+  ${isGarment ? `
+  <div class="check-row"><input type="checkbox" id="dev-size" ${s.sizeBreakdownReceived?'checked':''}><label for="dev-size">Size-wise breakdown screenshot received from customer</label></div>
+  <div class="field-row"><label>Size-wise dashboard link</label><input id="dev-sizelink" value="${escapeHtml(s.sizeDashboardLink)}" placeholder="Link to size breakdown dashboard"></div>
+  ` : ''}
+  `;
+}
+
+function renderPOR(o){
+  const s = o.stages.productionOrderReport;
+  return `
+  <div class="check-row"><input type="checkbox" id="por-po" ${s.poScreenshotAttached?'checked':''}><label for="por-po">PO screenshot from customer attached</label></div>
+  <div class="check-row"><input type="checkbox" id="por-gs" ${s.greenSealCompiled?'checked':''}><label for="por-gs">Green seal information compiled (all steps)</label></div>
+  <div class="check-row"><input type="checkbox" id="por-thread" ${s.threadInfo?'checked':''}><label for="por-thread">Thread information included</label></div>
+  <div class="check-row"><input type="checkbox" id="por-emb-has" ${s.hasEmbroidery?'checked':''}><label for="por-emb-has">Style has embroidery</label></div>
+  ${s.hasEmbroidery ? `<div class="check-row" style="margin-left:26px;"><input type="checkbox" id="por-emb-proof" ${s.embroideryArtworkProof?'checked':''}><label for="por-emb-proof">Embroidery artwork proof attached</label></div>` : ''}
+  <div class="check-row"><input type="checkbox" id="por-sent" ${s.reportSent?'checked':''}><label for="por-sent">Style-wise production order report sent</label></div>
+  <div class="sub" style="margin-top:6px;">Report should carry: style-wise info, PO screenshot, all green seal information, thread info, embroidery artwork proof (if any), and every green seal step.</div>
+  `;
+}
+
+function renderTimeAction(o){
+  const s = o.stages.timeAction;
+  const mats = s.rawMaterials || [];
+  const rows = mats.map((m,i)=>`
+    <tr data-idx="${i}">
+      <td><input class="mat-name" value="${escapeHtml(m.name)}" placeholder="Material"></td>
+      <td><input class="mat-eta" type="date" value="${m.sourceETA||''}"></td>
+      <td style="text-align:center;"><input class="mat-recv" type="checkbox" ${m.receivedInHouse?'checked':''}></td>
+      <td><input class="mat-note" value="${escapeHtml(m.note||'')}" placeholder="Source / CRM note"></td>
+      <td><button class="small-btn danger mat-remove" type="button"><i class="ti ti-x"></i></button></td>
+    </tr>`).join('');
+  return `
+  <div class="sub" style="margin-bottom:8px;">Raw material receipt comes from the factory via CRM; ETAs come from sourcing. Together they form the time and action calendar.</div>
+  <table class="mini">
+    <thead><tr><th>Material</th><th>Sourcing ETA</th><th>In house</th><th>Note</th><th></th></tr></thead>
+    <tbody id="mat-rows">${rows}</tbody>
+  </table>
+  <button class="small-btn" id="mat-add" type="button" style="margin-top:8px;"><i class="ti ti-plus"></i>Add material</button>
+  <div class="two-col" style="margin-top:16px;">
+    <div class="field-row"><label>X-factory date</label><input type="date" id="ta-xfactory" value="${s.xFactoryDate||''}"></div>
+    <div class="field-row"><label>SMD (production minutes/unit)</label><input id="ta-smd" value="${escapeHtml(s.smdMinutes)}" placeholder="e.g. 18"></div>
+  </div>
+  <div class="field-row"><label>Tentative ship date (to share with customer)</label><input type="date" id="ta-tentativeship" value="${s.tentativeShipDate||''}"></div>
+  `;
+}
+
+function renderProduction(o){
+  const s = o.stages.production;
+  const list = (s.exceptions||[]).map((e,i)=>`
+    <div class="exception-item" data-idx="${i}">
+      <div><div class="txt">${escapeHtml(e.text)}</div><div class="date">${fmtDate(e.date)}</div></div>
+      <button class="small-btn danger exc-remove" type="button"><i class="ti ti-x"></i></button>
+    </div>`).join('');
+  return `
+  <div class="sub" style="margin-bottom:10px;">Log any mid-production exceptions, for example a reorder of trims, so delays are traceable back to a cause.</div>
+  ${list || '<div class="sub">No exceptions logged.</div>'}
+  <div class="field-row" style="margin-top:10px;"><label>Log an exception</label><input id="exc-text" placeholder="e.g. Reorder of snap buttons, factory ran short"></div>
+  <button class="small-btn" id="exc-add" type="button"><i class="ti ti-plus"></i>Add exception</button>
+  `;
+}
+
+function renderPacking(o){
+  const s = o.stages.packing;
+  return `
+  <div class="sub" style="margin-bottom:8px;">Packing module is filled in JotForm and shared with the factory. Confirm each specification here so it's visible on the tracker.</div>
+  <div class="check-row"><input type="checkbox" id="pk-poly" ${s.polyBag?'checked':''}><label for="pk-poly">Poly bag specified</label></div>
+  <div class="check-row"><input type="checkbox" id="pk-mpoly" ${s.masterPolyBag?'checked':''}><label for="pk-mpoly">Master poly bag specified</label></div>
+  <div class="check-row"><input type="checkbox" id="pk-carton" ${s.carton?'checked':''}><label for="pk-carton">Carton specified</label></div>
+  <div class="check-row"><input type="checkbox" id="pk-mcarton" ${s.masterCarton?'checked':''}><label for="pk-mcarton">Master carton specified</label></div>
+  <div class="check-row"><input type="checkbox" id="pk-marks" ${s.cartonOuterMarks?'checked':''}><label for="pk-marks">Carton outer marks specified</label></div>
+  <div class="field-row"><label>JotForm packing module link</label><input id="pk-jotform" value="${escapeHtml(s.jotformLink)}" placeholder="Link to filled JotForm"></div>
+  <div class="check-row"><input type="checkbox" id="pk-sent" ${s.sentToFactory?'checked':''}><label for="pk-sent">Packing module sent to factory</label></div>
+  `;
+}
+
+function renderShipment(o){
+  const s = o.stages.shipment;
+  const target = o.targetShipDate;
+  let delayNote = '';
+  if(s.actualShipDate && target){
+    const diff = Math.round((new Date(s.actualShipDate) - new Date(target))/86400000);
+    if(diff>0) delayNote = `<div class="item" style="color:var(--danger);"><b>${diff}d</b>Shipped late</div>`;
+    else delayNote = `<div class="item" style="color:var(--success);"><b>On time</b>vs target</div>`;
+  }
+  return `
+  <div class="field-row"><label>Actual ship date</label><input type="date" id="sh-date" value="${s.actualShipDate||''}"></div>
+  <div class="field-row"><label>Notes</label><textarea id="sh-note" placeholder="Shipment notes">${escapeHtml(s.notes)}</textarea></div>
+  <div class="ship-summary">
+    <div class="item"><b>${target?fmtDate(target):'TBD'}</b>Target ship date</div>
+    <div class="item"><b>${s.actualShipDate?fmtDate(s.actualShipDate):'—'}</b>Actual ship date</div>
+    ${delayNote}
+  </div>
+  `;
+}
+
+function bindStageEvents(order){
+  const key = expandedStage;
+  const persist = async ()=>{ await saveOrder(order); render(); };
+
+  if(key==='salesConfirmation'){
+    const s = order.stages.salesConfirmation;
+    on('sc-done','change',e=>{s.done=e.target.checked; persist();});
+    on('sc-date','change',e=>{s.date=e.target.value; persist();});
+    on('sc-note','change',e=>{s.note=e.target.value; persist();});
+  }
+  if(key==='bom'){
+    const s = order.stages.bom;
+    on('bom-new','click',()=>{s.repeat=false; persist();});
+    on('bom-repeat','click',()=>{s.repeat=true; persist();});
+    on('bom-ref','change',e=>{s.refOrderNo=e.target.value; persist();});
+    on('bom-checked','change',e=>{s.bomChecked=e.target.checked; persist();});
+    on('bom-trim','change',e=>{s.trimCardReceived=e.target.checked; persist();});
+    on('bom-boe','change',e=>{s.billOfEntryDone=e.target.checked; persist();});
+    on('bom-note','change',e=>{s.note=e.target.value; persist();});
+  }
+  if(key==='development'){
+    const s = order.stages.development;
+    on('dev-fabric','change',e=>{s.fabricReady=e.target.checked; persist();});
+    on('dev-greenseal','change',e=>{s.greenSealSent=e.target.checked; persist();});
+    on('dev-spec-design','click',()=>{s.specSheetSource='design'; persist();});
+    on('dev-spec-customer','click',()=>{s.specSheetSource='customer'; persist();});
+    on('dev-specrecv','change',e=>{s.specSheetReceived=e.target.checked; persist();});
+    on('dev-comments','change',e=>{s.buyerComments=e.target.value; persist();});
+    on('dev-size','change',e=>{s.sizeBreakdownReceived=e.target.checked; persist();});
+    on('dev-sizelink','change',e=>{s.sizeDashboardLink=e.target.value; persist();});
+  }
+  if(key==='productionOrderReport'){
+    const s = order.stages.productionOrderReport;
+    on('por-po','change',e=>{s.poScreenshotAttached=e.target.checked; persist();});
+    on('por-gs','change',e=>{s.greenSealCompiled=e.target.checked; persist();});
+    on('por-thread','change',e=>{s.threadInfo=e.target.checked; persist();});
+    on('por-emb-has','change',e=>{s.hasEmbroidery=e.target.checked; persist();});
+    on('por-emb-proof','change',e=>{s.embroideryArtworkProof=e.target.checked; persist();});
+    on('por-sent','change',e=>{s.reportSent=e.target.checked; persist();});
+  }
+  if(key==='timeAction'){
+    const s = order.stages.timeAction;
+    on('ta-xfactory','change',e=>{s.xFactoryDate=e.target.value; persist();});
+    on('ta-smd','change',e=>{s.smdMinutes=e.target.value; persist();});
+    on('ta-tentativeship','change',e=>{s.tentativeShipDate=e.target.value; persist();});
+    on('mat-add','click',()=>{ if(!s.rawMaterials) s.rawMaterials=[]; s.rawMaterials.push({id:uid('mat'),name:'',sourceETA:'',receivedInHouse:false,note:''}); persist(); });
+    document.querySelectorAll('#mat-rows tr').forEach(row=>{
+      const idx = +row.dataset.idx;
+      row.querySelector('.mat-name').addEventListener('change', e=>{s.rawMaterials[idx].name=e.target.value; persist();});
+      row.querySelector('.mat-eta').addEventListener('change', e=>{s.rawMaterials[idx].sourceETA=e.target.value; persist();});
+      row.querySelector('.mat-recv').addEventListener('change', e=>{s.rawMaterials[idx].receivedInHouse=e.target.checked; persist();});
+      row.querySelector('.mat-note').addEventListener('change', e=>{s.rawMaterials[idx].note=e.target.value; persist();});
+      row.querySelector('.mat-remove').addEventListener('click', ()=>{s.rawMaterials.splice(idx,1); persist();});
+    });
+  }
+  if(key==='production'){
+    const s = order.stages.production;
+    on('exc-add','click',()=>{
+      const input = document.getElementById('exc-text');
+      if(!input.value.trim()) return;
+      if(!s.exceptions) s.exceptions=[];
+      s.exceptions.push({id:uid('exc'), text:input.value.trim(), date:todayStr()});
+      persist();
+    });
+    document.querySelectorAll('.exc-remove').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const idx = +btn.closest('.exception-item').dataset.idx;
+        s.exceptions.splice(idx,1); persist();
+      });
+    });
+  }
+  if(key==='packing'){
+    const s = order.stages.packing;
+    on('pk-poly','change',e=>{s.polyBag=e.target.checked; persist();});
+    on('pk-mpoly','change',e=>{s.masterPolyBag=e.target.checked; persist();});
+    on('pk-carton','change',e=>{s.carton=e.target.checked; persist();});
+    on('pk-mcarton','change',e=>{s.masterCarton=e.target.checked; persist();});
+    on('pk-marks','change',e=>{s.cartonOuterMarks=e.target.checked; persist();});
+    on('pk-jotform','change',e=>{s.jotformLink=e.target.value; persist();});
+    on('pk-sent','change',e=>{s.sentToFactory=e.target.checked; persist();});
+  }
+  if(key==='shipment'){
+    const s = order.stages.shipment;
+    on('sh-date','change',e=>{s.actualShipDate=e.target.value; persist();});
+    on('sh-note','change',e=>{s.notes=e.target.value; persist();});
+  }
+}
+function on(id, evt, fn){ const el = document.getElementById(id); if(el) el.addEventListener(evt, fn); }
+
+document.getElementById('new-order-btn').addEventListener('click', async ()=>{
+  const styleNo = prompt('Style / PO number:');
+  if(!styleNo) return;
+  const buyer = prompt('Buyer name:') || '';
+  const o = blankOrder(styleNo, buyer, 'garment');
+  orders.unshift(o);
+  selectedId = o.id;
+  expandedStage = 'salesConfirmation';
+  await saveIndex();
+  await saveOrder(o);
+  render();
+});
+
+(async function init(){
+  document.getElementById('main').innerHTML = '<div class="loading-note">Loading orders…</div>';
+  await loadOrders();
+  render();
+})();
+</script>
+</body>
+</html>
